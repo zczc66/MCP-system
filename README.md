@@ -4,15 +4,14 @@
 
 **当前可运行 baseline 与 mock。** baseline 使用真实 MCP 传输和 SQLite，固定账号 bob，无身份认证、消息完整性保护或防重放，仅用于本机模拟数据。请勿部署为对外服务。mock 只在进程内运行。
 
-## v0.3.0 快速开始
+## Windows 双击启动
 
-```powershell
-git clone https://github.com/zczc66/MCP-system.git
-cd MCP-system
-.\scripts\lab.ps1 console
-```
+1. 安装 Python 3.12，安装时勾选 Add Python to PATH。已有项目虚拟环境的同学可直接启动。
+2. [下载源码 ZIP](https://github.com/zczc66/MCP-system/archive/refs/heads/main.zip) 后完整解压，或克隆仓库。进入含 run.py 的目录，双击 **start-console.bat**。
+3. 首次运行会创建 .venv 并联网安装依赖。等待浏览器自动打开，依次点击“查询数据”和“写入报告”。若浏览器未打开，访问 [本地控制台](http://127.0.0.1:8765/)。
+4. 保持启动窗口运行，在该窗口按 Ctrl+C 停止服务。重复双击会打开已有实验。
 
-已有源码时，在项目根目录运行最后一行即可。等待服务启动，打开 [本地控制台](http://127.0.0.1:8765/)，依次点击查询数据、写入报告。退出时按 Ctrl+C。
+启动器不调用 PowerShell 脚本，无需修改执行策略。若出现错误，窗口会保留提示。请勿只下载单个 BAT 文件。
 
 [控制台演示](docs/控制台.md) · [协作与分工](CONTRIBUTING.md) · [实现章节](实现章节草稿.md)
 
@@ -20,7 +19,7 @@ cd MCP-system
 
 [部署与使用报告（含架构图、时序图）](docs/部署与使用报告.md) · [版本记录](CHANGELOG.md)
 
-使用 Windows PowerShell，在项目根目录运行以下命令。首次运行 all 完成安装、演示和测试，以后可单独运行 demo。
+以下 PowerShell 脚本仅用于可选的命令行验收。系统限制脚本时，使用上方 BAT 启动界面，或使用下方 Python 手动运行命令。
 
 ```powershell
 .\scripts\lab.ps1 all
