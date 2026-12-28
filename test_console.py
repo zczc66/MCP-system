@@ -17,9 +17,15 @@ class ConsoleTests(unittest.TestCase):
                 self.assertEqual(client.post("/api/query").status_code, 403)
                 client.headers.update({"origin": BASE, "x-lab":"console"})
                 self.assertEqual(client.post("/api/write").status_code, 409)
-                self.assertEqual(client.post("/api/query").json()["total"], 120)
+                query = client.post("/api/query").json()
+                self.assertEqual(query["total"], 120)
+                preview = query["preview"]
+                for field in ("项目数据统计报告", "P001", "120 条", "Bob", "生成时间", "统计摘要"):
+                    self.assertIn(field, preview)
+                self.assertLessEqual(len(preview), 1000)
+                self.assertEqual(client.get("/api/status").json()["preview"], preview)
                 result = client.post("/api/write").json()
-                self.assertEqual(result["last"], [1,"P001","bob","项目合计 120"])
+                self.assertEqual(result["last"], [1,"P001","bob",preview])
                 self.assertEqual([e["tool"] for e in result["events"]], ["write_report","query_data"])
                 self.assertEqual(client.post("/api/write").status_code, 409)
                 self.assertEqual(client.get("/api/status").json()["count"], 1)

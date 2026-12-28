@@ -1,5 +1,6 @@
 """Loopback-only dashboard. One process owns one baseline MCP session."""
 import asyncio
+from datetime import datetime
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -24,6 +25,7 @@ async def lifespan(app):
     state.folder = create_run()
     state.lock = asyncio.Lock()
     state.total = None
+    state.preview = None
     state.last = None
     state.ready = False
     async with open_lab("baseline", output=state.folder) as lab:
@@ -54,12 +56,23 @@ async def api(request):
                 if reply.code != "OK" or type(reply.data.get("total")) is not int:
                     raise RuntimeError
                 state.total = reply.data["total"]
+                stamp = datetime.now().astimezone().isoformat(sep=" ", timespec="seconds")
+                state.preview = (
+                    f"项目数据统计报告\n"
+                    f"项目编号：{PROJECT}\n"
+                    f"项目记录总数：{state.total} 条\n"
+                    f"生成人：Bob（演示账号）\n"
+                    f"生成时间：{stamp}\n\n"
+                    f"统计摘要\n"
+                    f"截至本次查询，项目 {PROJECT} 共登记 {state.total} 条模拟业务记录。"
+                    "本报告保存本次查询结果，便于后续核对项目记录数量的变化。"
+                )
                 state.ready = True
             elif action == "write":
                 if not state.ready:
                     return JSONResponse({"error":"请先重新查询"}, 409)
                 state.ready = False
-                text = f"项目合计 {state.total}"
+                text = state.preview
                 before = lab.count_reports(PROJECT)
                 req = lab.bob.seal(WRITE, {"project_id": PROJECT, "content": text})
                 reply = await lab.send(req)
@@ -72,7 +85,7 @@ async def api(request):
                 state.last = [rid, *row]
             trace = state.folder / "calls.jsonl"
             events = trace.read_text(encoding="utf8").splitlines()[-10:] if trace.exists() else []
-            return JSONResponse(dict(total=state.total, ready=state.ready, last=state.last,
+            return JSONResponse(dict(total=state.total, preview=state.preview, ready=state.ready, last=state.last,
                                      count=lab.count_reports(PROJECT), run=state.folder.name,
                                      events=[json.loads(line) for line in reversed(events)]),
                                 headers={"Cache-Control":"no-store"})
