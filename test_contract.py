@@ -47,11 +47,13 @@ class ContractTests(unittest.IsolatedAsyncioTestCase):
         req = self.lab.bob.seal(QUERY, {"project_id": "P002"})
         self.assertEqual(await self.lab.send(req), Reply("FORBIDDEN"))
 
-    async def test_extraneous_role_is_invalid(self):
+    async def test_invalid_payload_stops_before_write(self):
         req = self.write()
-        invalid = replace(req, payload={**req.payload, "role": "admin"})
-        self.assertEqual(await self.lab.send(invalid), Reply("BAD_REQUEST"))
-        self.assertEqual(self.lab.count_reports(PROJECT), 0)
+        for change in ({"role": "admin"}, {"content": "\ud800"}):
+            with self.subTest(field=next(iter(change))):
+                invalid = replace(req, payload={**req.payload, **change})
+                self.assertEqual(await self.lab.send(invalid), Reply("BAD_REQUEST"))
+                self.assertEqual(self.lab.count_reports(PROJECT), 0)
 
     async def test_changed_content_does_not_consume_nonce(self):
         req = self.write()

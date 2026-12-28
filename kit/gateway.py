@@ -11,7 +11,7 @@ def parse(tool: str, arguments: dict) -> Request:
         if not condition:
             raise Denied("BAD_REQUEST")
 
-    require(tool in (QUERY, WRITE))
+    require(type(tool) is str and tool in (QUERY, WRITE))
     require(type(arguments) is dict and set(arguments) == {"payload", "auth"})
     data, auth = arguments["payload"], arguments["auth"]
     fields = {"project_id"} if tool == QUERY else {"project_id", "content"}
@@ -19,7 +19,10 @@ def parse(tool: str, arguments: dict) -> Request:
     require(all(type(value) is str for value in data.values()))
     require(re.fullmatch(r"P[0-9]{3}", data["project_id"]))
     if tool == WRITE:
-        require(data["content"].strip() and len(data["content"]) <= 1000)
+        content = data["content"]
+        require(1 <= len(content) <= 1000 and content.strip())
+        # 拒绝无法按组内约定编码为 UTF-8 的孤立代理码位。
+        require(not re.search(r"[\ud800-\udfff]", content))
     require(type(auth) is dict and set(auth) == {"v", "kid", "ts", "nonce", "tag"})
     require(type(auth["v"]) is int and auth["v"] == 1)
     require(type(auth["ts"]) is int and 0 < auth["ts"] < 2**63)
@@ -34,9 +37,11 @@ def handle(tool: str, arguments: dict, *, guard: Guard, allowed: Policy, tools: 
     try:
         req = parse(tool, arguments)
         user = guard.verify(req)
-        if not allowed(user, req.tool, req.payload["project_id"]):
+        if allowed(user, req.tool, req.payload["project_id"]) is not True:
             return Reply("FORBIDDEN")
-        guard.claim(user, req)
+        # claim 成功返回 None，重复时抛 Denied。错误接入的返回值也不能放行。
+        if guard.claim(user, req) is not None:
+            raise TypeError("Guard.claim 成功时应返回 None")
         return Reply("OK", tools.execute(user, req.tool, req.payload))
     except Denied as error:
         return Reply(error.code)
