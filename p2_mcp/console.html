@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>MCP · 项目报告控制台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172d43;font:15px/1.6 "Microsoft YaHei",sans-serif}
+header{background:#10283e;color:white}main,nav{width:min(1050px,92%);margin:auto}
+nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{padding:19px 0}nav b{font-size:18px}nav span{color:#a5efe0}
+h1{font-size:30px;margin:34px 0 4px}p,small,footer{color:#556a80}p{margin:0 0 22px}
+section{background:white;border:1px solid #dce4ec;border-radius:15px;padding:24px;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+h2{font-size:18px;margin:0 0 16px}i{color:#087466;font: bold 14px monospace;margin-right:12px}
+strong{font:600 44px/1.4 monospace}button{border:0;border-radius:9px;background:#087568;color:white;font:inherit;padding:10px 22px;cursor:pointer}
+button:hover{background:#095449}button:disabled{background:#e6ecf1;color:#687b8a;cursor:default}
+output{display:block;font-size:22px;min-height:62px;padding:10px 0}#note{padding:12px 16px;background:#deefed;color:#145b55;border-radius:9px}
+table{width:100%;text-align:left;border-collapse:collapse;font:14px/2 monospace}td,th{padding:6px;border-bottom:1px solid #e5ebef}th{color:#536782}
+footer{padding:20px 0;overflow-wrap:anywhere}article{overflow:auto}#record{margin-bottom:18px}small{font-size:14px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}section{padding:16px}h1{font-size:25px}}
+</style>
+<header><nav><b>MCP　/　项目报告控制台</b><span>BASELINE　·　bob　·　本机</span></nav></header>
+<main><h1>项目查询与报告写入</h1><p>当前项目 P001　 ·　固定测试账号，未启用身份认证、消息完整性校验和防重放。</p>
+<div id="note" role="status">读取实验状态…</div>
+<div class="grid"><section><h2><i>01</i>查询项目数据</h2><small>项目合计</small>
+<div class="row"><strong id="total">—</strong><button id="query" disabled>查询数据</button></div></section>
+<section><h2><i>02</i>生成并写入</h2><small>报告正文预览</small><div class="row"><output id="preview">等待查询</output><button id="write" disabled>写入报告</button></div></section></div>
+<section id="record" class="row"><b id="count">报告记录</b><span id="last">暂无已核验报告</span></section>
+<section><div class="row"><h2>工具调用记录</h2><small>最近 10 次 · 本地时间</small></div>
+<article><table><thead><tr><th>时间</th><th>工具</th><th>状态</th><th>耗时 (ms)</th></tr></thead><tbody id="events"></tbody></table></article></section>
+<footer id="run"></footer></main>
+<script>
+const el=id=>document.getElementById(id);
+async function act(action){
+ el('query').disabled=el('write').disabled=true;
+ el('note').textContent='正在处理…';
+ try{
+  const r=await fetch('/api/'+action,{method:action==='status'?'GET':'POST',headers:{'X-Lab':'console'}});
+  const d=await r.json();
+  if(!r.ok)throw Error(d.error);
+  el('total').textContent=d.total??'—';
+  el('preview').textContent=d.total===null?'等待查询':'项目合计 '+d.total;
+  el('count').textContent='已写入 '+d.count+' 条报告';
+  el('last').textContent=d.last?'最近核验　#'+d.last.join('　'):'暂无已核验报告';
+  el('note').textContent=action==='write'?'已回读数据库，作者、正文和新增数量核对通过。再次写入前请重新查询。':d.ready?'查询成功，请确认正文后写入。':'请先查询项目数据。';
+  el('run').textContent='本次实验目录　results / '+d.run;
+  el('events').replaceChildren();
+  for(const e of d.events){
+    const row=el('events').insertRow();
+    for(const v of [new Date(e.utc).toLocaleTimeString(),e.tool,e.status,e.elapsed_ms])row.insertCell().textContent=v;
+  }
+  if(!d.events.length){const c=el('events').insertRow().insertCell();c.colSpan=4;c.textContent='尚未调用工具'}
+  el('write').disabled=!d.ready;
+ }catch(e){el('note').textContent='操作失败，页面可能保留上次结果。'+e.message}
+ finally{el('query').disabled=false}
+}
+el('query').onclick=()=>act('query');el('write').onclick=()=>act('write');act('status');
+</script></html>

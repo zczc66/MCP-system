@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('setup','demo','test','show','export','all')]
+    [ValidateSet('setup','demo','test','show','export','all','console')]
     [string]$Action = 'demo',
     [string]$RunId
 )
@@ -20,6 +20,7 @@ try {
         Invoke-LabPython -m pip install --disable-pip-version-check -r requirements.txt
         Invoke-LabPython -m pip check
     }
+    if ($Action -eq 'console') { Invoke-LabPython -m p2_mcp.console }
     if ($Action -in 'demo','all') { Invoke-LabPython run.py demo --target baseline }
     if ($Action -in 'test','all') { Invoke-LabPython -m unittest discover -v }
     if ($Action -in 'show','export') {
