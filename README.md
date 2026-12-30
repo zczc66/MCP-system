@@ -2,9 +2,11 @@
 
 Python 客户端通过 stdio 启动独立 MCP 服务端，发现两个工具，查询 P001，再根据查询结果生成摘要。演示最后从 SQLite 回读报告，核对项目、作者、正文和记录增量。
 
-**当前可运行 baseline 与 mock。** baseline 使用真实 MCP 传输和 SQLite，固定账号 bob，无身份认证、消息完整性保护或防重放，仅用于本机模拟数据。请勿部署为对外服务。mock 只在进程内运行。
+**当前可运行 secure、baseline 与 mock。** baseline 使用真实 MCP 传输和 SQLite，固定账号 bob，无身份认证、消息完整性保护或防重放，仅用于本机模拟数据。请勿部署为对外服务。mock 只在进程内运行。
 
 **1 号权限模块已接入。** 使用 `python -m p1_policy.demo` 查看 alice 与 bob 的读写权限，使用 `python test_contract.py 1 2` 联调权限表与 SQLite 工具。详见[权限模块说明](p1_policy/README.md)和[安全协议设计与分析](p1_policy/design.md)。
+
+**3 号安全模块已接入。** 使用 `python -m p3_security.demo` 查看认证、篡改、时间窗口、并发与持久化防重放演示，使用 `python test_contract.py 1 2 3` 联调核心模块，使用 `.\.venv\Scripts\python.exe -X utf8 run.py demo --target secure` 经真实 MCP 运行安全版。详见[安全模块交接说明](p3_security/README.md)和[认证、密钥管理与防重放实现](p3_security/design.md)。
 
 控制台将 P001 的预置合计 120 解释为模拟业务记录总数（条）。查询后可预览统计报告，写入后展开数据库回读正文进行核对。命令行演示仍使用“项目合计 120”以兼容组内验收。
 
@@ -61,13 +63,14 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -X utf8 -m unittest discover -v
 ```
 
-第一条只在模拟网关环境使用真实业务库。第二条运行 9 项契约测试、15 项权限与网关测试、10 项业务及集成测试，共 34 项。覆盖权限矩阵、失败时停止执行、重开数据库、真实会话及清理、动态摘要、输入边界、并发写入和未实现目标拒绝回退。另测异常退出、超时、数据库故障、导出和控制台闭环。模拟安全用例不能作为正式安全实验结果。
+第一条只在模拟网关环境使用真实业务库。第二条运行 9 项契约测试、15 项权限与网关测试、15 项认证与防重放测试（含真实 MCP `secure` 端到端用例）、10 项业务及集成测试，共 49 项。覆盖权限矩阵、HMAC-SHA256 认证与篡改拦截、时间窗口边界、多线程/多进程并发与重启防重放、失败时停止执行、重开数据库、真实会话及清理、动态摘要、输入边界、并发写入和未实现目标拒绝回退。另测异常退出、超时、数据库故障、导出和控制台闭环。模拟安全用例不能作为正式安全实验结果。
 
 ## 文件与接口
 
 | 文件 | 用途 |
 |---|---|
 | p1_policy/ | 用户、工具与项目授权表，权限演示及网关测试 |
+| p3_security/ | 规范化编码、HMAC-SHA256 认证、SQLite 持久化防重放及安全测试 |
 | run.py | 规则客户端与统一命令行入口 |
 | p2_mcp/live.py | open_lab、客户端会话、工具发现、结果解析和资源清理 |
 | p2_mcp/server.py | 服务端注册、请求分派及 Reply 编码 |
@@ -95,7 +98,7 @@ asyncio.run(example())
 ```
 
 - 5 号可复用同一会话批量调用。建议把启动和工具发现与单次调用分开计时。baseline 两个身份槽都指向 bob。优化版待确定实测瓶颈后接入。
-- 1 号的 `allowed` 已由服务端 secure 分支引用。3 号补齐 p3_security/factory.py 的 make_signer 和 make_guard 后，执行 `python run.py demo --target secure`。本地测试夹具每次生成两把临时密钥，通过子进程环境传递。此方式仅用于可信本机联调。
+- 1 号的 `allowed` 与 3 号的 `make_signer`、`make_guard` 均已接入服务端 `secure` 分支，可直接执行 `.\.venv\Scripts\python.exe -X utf8 run.py demo --target secure`。本地测试夹具每次生成两把临时密钥，通过子进程环境传递。此方式仅用于可信本机联调。
 - 4 号补齐 cases.run 后执行 `python run.py qa --target secure`。lab.send 原样传递已封装请求，不重新签名。超时、未知工具和非约定响应应记录为运行异常。
 - 5 号补齐 measure.run 后执行 `python run.py bench --target baseline`。secure 和 optimized 需对应实现就绪后再测。缺失模块不会自动退回模拟模式。
 
