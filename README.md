@@ -2,13 +2,13 @@
 
 Python 客户端通过 stdio 启动独立 MCP 服务端，发现两个工具，查询 P001，再根据查询结果生成摘要。演示最后从 SQLite 回读报告，核对项目、作者、正文和记录增量。
 
-**当前可运行 secure、baseline 与 mock。** baseline 使用真实 MCP 传输和 SQLite，固定账号 bob，无身份认证、消息完整性保护或防重放，仅用于本机模拟数据。请勿部署为对外服务。mock 只在进程内运行。
+**团队入口 run.py 可运行 secure、baseline 与 mock。** baseline 使用真实 MCP 传输和 SQLite，固定账号 bob，无身份认证、消息完整性保护或防重放，仅用于本机模拟数据。请勿部署为对外服务。mock 只在进程内运行。
 
 **1 号权限模块已接入。** 使用 `python -m p1_policy.demo` 查看 alice 与 bob 的读写权限，使用 `python test_contract.py 1 2` 联调权限表与 SQLite 工具。详见[权限模块说明](p1_policy/README.md)和[安全协议设计与分析](p1_policy/design.md)。
 
 **3 号安全模块已接入。** 使用 `python -m p3_security.demo` 查看认证、篡改、时间窗口、并发与持久化防重放演示，使用 `python test_contract.py 1 2 3` 联调核心模块，使用 `.\.venv\Scripts\python.exe -X utf8 run.py demo --target secure` 经真实 MCP 运行安全版。详见[安全模块交接说明](p3_security/README.md)和[认证、密钥管理与防重放实现](p3_security/design.md)。
 
-**4 号安全验收已接入。** 使用 `python -X utf8 run.py qa --target secure` 经真实 MCP 核对 8 个用例的返回结果、报告增量及写入回读。见[复现与交接](p4_qa/README.md)、[实验章节](p4_qa/design.md)、[四页 PDF](output/pdf/MCP安全实验与写入核验.pdf) 和[演示片段](output/video/MCP安全验收演示.mp4)。
+**4 号安全验收已接入。** 使用 `python -X utf8 run.py qa --target secure` 经真实 MCP 核对 8 个用例的返回结果、报告增量及写入回读。见[复现与交接](p4_qa/README.md)、[实验章节](p4_qa/design.md)、[四页 PDF](output/pdf/MCP安全实验与写入核验.pdf) 和[小组演示视频（10 分 06 秒）](output/video/MCP小组演示.mp4)。
 
 控制台将 P001 的预置合计 120 解释为模拟业务记录总数（条）。查询后可预览统计报告，写入后展开数据库回读正文进行核对。命令行演示仍使用“项目合计 120”以兼容组内验收。
 
@@ -65,7 +65,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -X utf8 -m unittest discover -v
 ```
 
-第一条只在模拟网关环境使用真实业务库。第二条运行 9 项契约测试、15 项权限与网关测试、15 项认证与防重放测试（含真实 MCP `secure` 端到端用例）、9 项安全验收脚本测试、10 项业务及集成测试，共 58 项。覆盖权限矩阵、HMAC-SHA256 认证与篡改拦截、时间窗口边界、多线程/多进程并发与重启防重放、失败时停止执行、重开数据库、真实会话及清理、动态摘要、输入边界、并发写入和未实现目标拒绝回退。另测异常退出、超时、数据库故障、导出和控制台闭环。模拟安全用例不能作为正式安全实验结果。
+第一条只在模拟网关环境使用真实业务库。第二条运行 9 项契约测试、15 项权限与网关测试、15 项认证与防重放测试（含真实 MCP `secure` 端到端用例）、9 项安全验收脚本测试、10 项业务及集成测试，以上共 58 项。[PR #3 复测版](https://github.com/zczc66/MCP-system/pull/3) 另外包含 5 号的 19 项测试，共 77 项。覆盖权限矩阵、HMAC-SHA256 认证与篡改拦截、时间窗口边界、多线程/多进程并发与重启防重放、失败时停止执行、重开数据库、真实会话及清理、动态摘要、输入边界、并发写入和未实现目标拒绝回退。另测异常退出、超时、数据库故障、导出和控制台闭环。模拟安全用例不能作为正式安全实验结果。
 
 ## 文件与接口
 
@@ -100,10 +100,10 @@ async def example():
 asyncio.run(example())
 ```
 
-- 5 号可复用同一会话批量调用。建议把启动和工具发现与单次调用分开计时。baseline 两个身份槽都指向 bob。优化版待确定实测瓶颈后接入。
+- 5 号在 PR #3 中提供独立入口。含该模块的源码可执行 `python -m p5_bench qa --target optimized`。复测时未更改团队入口或权限、认证逻辑。
 - 1 号的 `allowed` 与 3 号的 `make_signer`、`make_guard` 均已接入服务端 `secure` 分支，可直接执行 `.\.venv\Scripts\python.exe -X utf8 run.py demo --target secure`。本地测试夹具每次生成两把临时密钥，通过子进程环境传递。此方式仅用于可信本机联调。
-- 4 号已补齐 cases.run，执行 `python run.py qa --target secure`。lab.send 原样传递已封装请求，不重新签名。超时、未知工具和非约定响应均按运行异常处理。日志位于 `results/<target>/qa/`，优化版接入后复跑相同用例。
-- 5 号补齐 measure.run 后执行 `python run.py bench --target baseline`。secure 和 optimized 需对应实现就绪后再测。缺失模块不会自动退回模拟模式。
+- 4 号已补齐 cases.run，执行 `python run.py qa --target secure`。lab.send 原样传递已封装请求，不重新签名。超时、未知工具和非约定响应均按运行异常处理。日志位于 `results/<target>/qa/`，两版在同一次复测中均通过 8 个用例。详见[逐步核对和复现命令](p4_qa/README.md)。
+- 在含完整 5 号模块的版本中执行 `python -m p5_bench.suite --stages` 完成三组测量。单次计时示例不能代替五轮实验。
 
 ## 排错与发布
 
