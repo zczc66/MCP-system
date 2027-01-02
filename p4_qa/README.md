@@ -1,6 +1,6 @@
 # 4 号安全验收与演示
 
-[安全实验章节](design.md) · [四页 PDF](../output/pdf/MCP安全实验与写入核验.pdf) · [中文旁白演示](../output/video/MCP安全验收演示.mp4) · [验收脚本](cases.py) · [日志格式](evidence.py) · [自动化测试](test_cases.py)
+[安全实验章节](design.md) · [四页 PDF](../output/pdf/MCP安全实验与写入核验.pdf) · [小组演示](../output/video/MCP小组演示.mp4) · [4 号片段](../output/video/MCP安全验收演示.mp4) · [验收脚本](cases.py) · [日志格式](evidence.py) · [自动化测试](test_cases.py)
 
 ## 在仓库根目录复现
 
@@ -30,37 +30,77 @@ $python = ".\.venv\Scripts\python.exe"
 
 同一用例前置步骤失败时停止该用例，继续收集其他用例。整轮有失败则退出非零。超时后已提交状态可能变化，应核对服务端记录并用独立环境重跑。请勿将超时、协议异常、存储故障或未知工具视为预期拒绝。
 
-## 给 5 号的复测步骤
+## 4 号独立复测记录
 
-接入优化目标后，在同一版本依次执行以下命令。当前仓库还没有 optimized 的实现，选择该目标时明确退出，不回退至 secure 或 mock。
+2027 年 1 月 2 日，从 [5 号 PR #3](https://github.com/zczc66/MCP-system/pull/3) 的提交 [6e4aca7](https://github.com/Agoni-Y/MCP-system/commit/6e4aca7a40841cb83c73f0f6750b1b3bffb7f23e) 单独导出源码。该提交在 `09f8a19` 上仅变更 `p5_bench/`。复测使用 Windows 11、Python 3.12.14、mcp 1.30.0、SQLite 3.53.1 和全新虚拟环境，按 requirements.txt 安装，pip check 正常。复测源码的 77 项测试全部通过，含优化版连接切换、并发竞争、重开和存储故障验证。
+
+### 如何重复两版验收
+
+在当前项目根目录执行下列 PowerShell 命令。若目录已含 `p5_bench/transport.py`，可直接复测当前代码。下例默认导出本报告的固定提交，在单独目录运行两版。对照脚本从当前项目调用，不要求历史版本含有该脚本。
 
 ```powershell
-& $python -X utf8 run.py qa --target secure
-if ($LASTEXITCODE -ne 0) { throw "secure 验收失败" }
-& $python -X utf8 run.py qa --target optimized
-if ($LASTEXITCODE -ne 0) { throw "optimized 尚未接入或验收失败" }
-$fields = "case_id","step","expected","actual","expected_delta","delta","before","after","passed"
-$secure = Get-ChildItem results/secure/qa/*.csv | Sort-Object Name | Select-Object -Last 1
-$optimized = Get-ChildItem results/optimized/qa/*.csv | Sort-Object Name | Select-Object -Last 1
-Compare-Object (Import-Csv $secure.FullName) (Import-Csv $optimized.FullName) -Property $fields
+$compare = (Resolve-Path p4_qa/compare.py).Path
+$rev = '6e4aca7a40841cb83c73f0f6750b1b3bffb7f23e'
+$lab = Join-Path $env:TEMP ("mcp-review-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $lab | Out-Null
+git fetch https://github.com/zczc66/MCP-system.git refs/pull/3/head
+if ($LASTEXITCODE) { throw "无法获取复测提交" }
+git archive --format=zip --output="$lab/source.zip" $rev
+if ($LASTEXITCODE) { throw "无法导出指定版本" }
+Expand-Archive -LiteralPath "$lab/source.zip" -DestinationPath "$lab/source"
+Push-Location "$lab/source"
+try {
+    python -m venv .venv
+    if ($LASTEXITCODE) { throw "创建虚拟环境失败" }
+    function Invoke-McpRegressionPython {
+        & .\.venv\Scripts\python.exe -X utf8 @args
+        if ($LASTEXITCODE) { throw "复测失败，退出码 $LASTEXITCODE" }
+    }
+    Invoke-McpRegressionPython -m pip install -r requirements.txt
+    Invoke-McpRegressionPython -m pip check
+    Invoke-McpRegressionPython -m unittest discover -v
+    Invoke-McpRegressionPython run.py qa --target secure
+    Invoke-McpRegressionPython -m p5_bench qa --target optimized
+    $a = (Get-Item results/secure/qa/*.csv).FullName
+    $b = (Get-Item results/optimized/qa/*.csv).FullName
+    Invoke-McpRegressionPython $compare $a $b
+    # 如需复测性能，继续执行以下两行
+    Invoke-McpRegressionPython -m p5_bench.suite --stages --output ../bench
+    Invoke-McpRegressionPython -m p5_bench.stats ../bench
+} finally { Pop-Location }
 ```
 
-串行独占运行，两轮都应通过且最后一行命令无差异输出。将版本号、运行目标及差异说明交给 1 号统稿。只有两轮真实数据齐全后才能写优化前后对照结论。
+[compare.py](compare.py) 要求每版都从零条报告开始，逐行核对目标、用例、顺序、预期码、实测码、前后计数和增量。缺步、顺序不符、冒用同一目标或任一步判定失败时退出非零。报告正文、项目和作者由 [cases.py](cases.py) 在会话内回读，CSV 不含原文，离线比对不能代替实时回读。
 
-## 视频剪辑与贡献
+| 项目 | 安全版 | 优化版 |
+|---|---:|---:|
+| 通过用例 / 调用次数 | 8 / 13 | 8 / 13 |
+| 查询成功 / 写入成功 | 2 / 5 | 2 / 5 |
+| 拒绝次数 / 拒绝时新增 | 6 / 0 | 6 / 0 |
+| 最终报告条数 | 5 | 5 |
 
-[4 号片段](../output/video/MCP安全验收演示.mp4)为约 4 分 11 秒的实测结果讲解，采用中文合成旁白和按调用顺序生成的对照画面。全组视频约 10 分钟，合成时可按下表定位，避免与正常流程的录屏重复。
+### 五轮性能复核
 
-| 片段起点 | 内容 |
+单并发，三版轮换顺序，每轮每个工具预热 20 次、采样 200 次。源码指纹为 `1134b8922a9f88b9`。本次 6,000 次正式调用无失败，15 个会话的报告增量全部正确。下表每格为平均时延和 P95，单位均为毫秒。降幅按未舍入均值相对安全版计算。
+
+| 工具 | 基础版 | 安全版 | 优化版 | 均值降幅 |
+|---|---:|---:|---:|---:|
+| 查询 | 1.050 / 1.607 | 3.617 / 4.682 | 1.590 / 2.305 | 56.03% |
+| 写入 | 3.255 / 4.206 | 5.530 / 7.001 | 3.832 / 4.944 | 30.71% |
+
+独立进程内分段计时中，逐次连接、连接复用、复用加 WAL 三种配置的查询登记均值依次为 1.782、1.190、0.275 ms，写入登记均值依次为 1.868、1.201、0.312 ms。分段计时未走 MCP，不与端到端时延逐项相减。5 号在 Python 3.14.6 上的首测见[原章节](https://github.com/Agoni-Y/MCP-system/blob/6e4aca7a40841cb83c73f0f6750b1b3bffb7f23e/p5_bench/design.md)，两个环境分别报告。原始日志和样本留在本机。
+
+## 小组视频与个人贡献
+
+[小组演示](../output/video/MCP小组演示.mp4)时长 10 分 06 秒，约 12.7 MB，1600 × 900，含中文合成旁白和可选中文字幕。下载后可在播放器内开启字幕。
+
+| 起点 | 内容与来源 |
 |---|---|
-| 00:00 | 问题、环境、计数与回读方法 |
-| 00:41 | Q01 正常查询与写入 |
-| 01:06 | Q02 改动正文 |
-| 01:22 | Q03 同一请求重复提交 |
-| 01:50 | Q04 只读身份先查后写 |
-| 02:17 | Q05 至 Q08 及同文新请求对照 |
-| 03:37 | 3 号进程内补充验证与本轮结论 |
+| 00:00 | 1 号权限模型、场景和网关顺序 |
+| 01:00 | 2 号 MCP 工具调用和数据库回读 |
+| 01:45 | 3 号消息认证、时间窗口、并发及故障验证 |
+| 03:00 | 4 号原有安全验收片段，逐步对照 13 次调用 |
+| 07:11 | 性能实验引入，07:21 接入 5 号提供的 75 秒无声视频并配音 |
+| 08:36 | 4 号独立复测、两批结果及适用边界 |
 
-已核对 1 号权限演示、2 号 secure 正常流程、3 号可控时钟和并发演示。合片时由 1 号说明场景与权限，2 号展示控制台，3 号解释认证和去重，再接本片段和 5 号实测对比。其余成员的个人录屏和优化后复测结果仍待收齐。终稿需核对字幕、数据口径和文件大小，控制在 200 MB 以内。
-
-**4 号个人贡献**　设计并实现四个核心用例和四个回归用例，按步骤记录返回码与数据库增量，核对成功写入的作者、项目和正文。新增九项自动化测试，验证验收脚本能发现额外写入、错误响应和超时。完成安全实验章节、预期与实测对照表、复测步骤和个人演示片段。
+仓库未附 1～3 号个人录屏，前三段依据各自代码和本次实际输出重新编排。1 号权限演示为模拟环境，2 号使用真实 secure 会话，3 号为进程内验证。4 号负责安全用例、逐步计数与回读、验收脚本测试、两版对照、独立复测、实验章节、剪辑配音和字幕。5 号原片及优化实现的贡献归 5 号。
