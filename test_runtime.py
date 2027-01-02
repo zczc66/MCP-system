@@ -25,7 +25,8 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(set(row), {"utc", "tool", "target", "status", "elapsed_ms"})
                 self.assertEqual(row["status"], "OK")
                 self.assertGreaterEqual(row["elapsed_ms"], 0)
-            records.inspect_run(path.name, True)
+            (Path(tmp) / "secure" / "qa").mkdir(parents=True)
+            records.inspect_run(export=True)
             with (path / "reports.csv").open(encoding="utf-8-sig") as data:
                 self.assertEqual(list(csv.reader(data))[1], ["1", "P001", "bob", "项目合计 120"])
             with self.assertRaises(FileNotFoundError):
