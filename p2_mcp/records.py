@@ -28,6 +28,7 @@ def record(folder, target, tool, status, start):
 
 def inspect_run(name=None, export=False):
     runs = sorted(p for p in ROOT.glob("*") if p.is_dir() and not p.is_symlink()
+                  and (p / "reports.sqlite").is_file()
                   and (name is None or p.name == name))
     if not runs:
         raise FileNotFoundError("未找到实验，请先运行 demo")
